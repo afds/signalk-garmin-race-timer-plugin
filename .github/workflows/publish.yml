@@ -47,6 +47,18 @@ jobs:
           git commit -m "v$VERSION"
           git push origin "$BRANCH"
           gh pr create --title "Bump version to v$VERSION" --body "Automated version bump after npm publish." --base main --head "$BRANCH"
-          # PRs opened with GITHUB_TOKEN do not trigger CI; dispatch it so the required check runs
-          gh workflow run ci.yml --ref "$BRANCH"
+          # CI on a bot-opened PR is held as "action_required" and blocks the merge; approve it
+          # Match on the commit we just pushed so a fork PR with the same branch name is never approved
+          HEAD_SHA=$(git rev-parse HEAD)
+          for i in $(seq 1 24); do
+            RUN_ID=$(gh run list --workflow ci.yml --branch "$BRANCH" --event pull_request --json databaseId,conclusion,headSha \
+              -q "[.[] | select(.conclusion == \"action_required\" and .headSha == \"$HEAD_SHA\")][0].databaseId // empty")
+            [ -n "$RUN_ID" ] && break
+            sleep 5
+          done
+          if [ -n "$RUN_ID" ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/approve"
+          else
+            echo "::warning::No held CI run found for $BRANCH; approve it manually if the PR stays blocked"
+          fi
           gh pr merge "$BRANCH" --auto --squash --delete-branch
