@@ -1,6 +1,7 @@
 # signalk-garmin-race-timer-plugin
 
 [![npm version](https://img.shields.io/npm/v/signalk-garmin-race-timer-plugin.svg)](https://www.npmjs.com/package/signalk-garmin-race-timer-plugin)
+[![npm downloads](https://img.shields.io/npm/dm/signalk-garmin-race-timer-plugin.svg)](https://www.npmjs.com/package/signalk-garmin-race-timer-plugin)
 
 Signal K server plugin that decodes Garmin Race Timer broadcasts from NMEA 2000 (PGN 126720, manufacturer code 229) and publishes them as Signal K racing data.
 
