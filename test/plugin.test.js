@@ -36,7 +36,7 @@ describe('PGN parsing', function () {
     })
     fromPgn = new FromPgn({
       onPropertyValues: propertyValues.onPropertyValues.bind(propertyValues),
-      useCamelCompat: true  // matches Signal K server default; exposes both Id and Name as field keys
+      useCamel: true // matches the Signal K NMEA 2000 provider's N2KAnalyzerOut fields
     })
   })
 
@@ -44,35 +44,36 @@ describe('PGN parsing', function () {
     const pgn = fromPgn.parseString(messages.countdown10min)
     expect(pgn).to.exist
     expect(pgn.pgn).to.equal(126720)
-    expect(pgn.fields['Timer Data Type']).to.equal(5)
-    expect(pgn.fields['Timer Value']).to.equal(600000)
-    expect(pgn.fields['Timer Status']).to.equal(1)
-    expect(pgn.fields['Command']).to.equal(254)
-    expect(pgn.fields['Message Type']).to.equal(2)
+    expect(pgn.fields.timerDataType).to.equal(5)
+    expect(pgn.fields.timerValue).to.equal(600000)
+    expect(pgn.fields.timerStatus).to.equal(1)
+    expect(pgn.fields.command).to.equal(254)
+    expect(pgn.fields.messageType).to.equal(2)
+    expect(pgn.fields).to.not.have.property('Command')
   })
 
   it('parses countdown paused message', function () {
     const pgn = fromPgn.parseString(messages.countdownPaused)
-    expect(pgn.fields['Timer Value']).to.equal(414000)
-    expect(pgn.fields['Timer Status']).to.equal(3)
+    expect(pgn.fields.timerValue).to.equal(414000)
+    expect(pgn.fields.timerStatus).to.equal(3)
   })
 
   it('parses race start message', function () {
     const pgn = fromPgn.parseString(messages.raceStart)
-    expect(pgn.fields['Timer Value']).to.equal(0)
-    expect(pgn.fields['Timer Status']).to.equal(0)
+    expect(pgn.fields.timerValue).to.equal(0)
+    expect(pgn.fields.timerStatus).to.equal(0)
   })
 
   it('parses race running message', function () {
     const pgn = fromPgn.parseString(messages.raceRunning60s)
-    expect(pgn.fields['Timer Value']).to.equal(60000)
-    expect(pgn.fields['Timer Status']).to.equal(0)
+    expect(pgn.fields.timerValue).to.equal(60000)
+    expect(pgn.fields.timerStatus).to.equal(0)
   })
 
   it('parses race paused message', function () {
     const pgn = fromPgn.parseString(messages.racePaused)
-    expect(pgn.fields['Timer Value']).to.equal(60000)
-    expect(pgn.fields['Timer Status']).to.equal(2)
+    expect(pgn.fields.timerValue).to.equal(60000)
+    expect(pgn.fields.timerStatus).to.equal(2)
   })
 })
 
@@ -82,12 +83,12 @@ function makePgn(timerValueMs, timerStatus) {
   return {
     pgn: 126720,
     fields: {
-      'Manufacturer Code': 229,
-      'Command': 254,
-      'Message Type': 2,
-      'Timer Data Type': 5,
-      'Timer Value': timerValueMs,
-      'Timer Status': timerStatus
+      manufacturerCode: 229,
+      command: 254,
+      messageType: 2,
+      timerDataType: 5,
+      timerValue: timerValueMs,
+      timerStatus
     }
   }
 }

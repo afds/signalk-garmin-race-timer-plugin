@@ -89,22 +89,27 @@ export default function (app: any) {
       return
     }
 
-    // Filter for Garmin timer data messages
-    if (f['Command'] !== 254) {
-      app.debug('[n2k] Skipping: Command=%d (want 254)', f['Command'])
-      return
-    }
-    if (f['Message Type'] !== 2) {
-      app.debug('[n2k] Skipping: Message Type=%d (want 2)', f['Message Type'])
-      return
-    }
-    if (f['Timer Data Type'] !== 5) {
-      app.debug('[n2k] Skipping: Timer Data Type=%d (want 5)', f['Timer Data Type'])
-      return
-    }
+    // canboat emits field Ids when Signal K parses NMEA 2000 data in camel mode.
+    // Fall back to field Names for compatibility with older parser configurations.
+    const command = f.command ?? f['Command']
+    const messageType = f.messageType ?? f['Message Type']
+    const timerDataType = f.timerDataType ?? f['Timer Data Type']
+    const timerValueMs: number = f.timerValue ?? f['Timer Value']
+    const timerStatus: number = f.timerStatus ?? f['Timer Status']
 
-    const timerValueMs: number = f['Timer Value']
-    const timerStatus: number = f['Timer Status']
+    // Filter for Garmin timer data messages
+    if (command !== 254) {
+      app.debug('[n2k] Skipping: Command=%d (want 254)', command)
+      return
+    }
+    if (messageType !== 2) {
+      app.debug('[n2k] Skipping: Message Type=%d (want 2)', messageType)
+      return
+    }
+    if (timerDataType !== 5) {
+      app.debug('[n2k] Skipping: Timer Data Type=%d (want 5)', timerDataType)
+      return
+    }
 
     if (timerValueMs === undefined || timerStatus === undefined) {
       app.debug('[n2k] Skipping: Timer Value or Timer Status missing')
