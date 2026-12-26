@@ -6,25 +6,30 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc -w",
-    "test": "mocha --exit"
+    "test": "tsc && mocha --exit"
   },
   "keywords": [
     "signalk-node-server-plugin",
     "signalk-category-nmea-2000"
   ],
   "signalk": {
-    "displayName": "Garmin Race Timer"
+    "displayName": "Garmin Race Timer",
+    "recommends": [
+      "signalk-racer"
+    ]
   },
+  "files": [
+    "index.js",
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/afds/signalk-garmin-race-timer-plugin.git"
   },
   "license": "Apache-2.0",
-  "dependencies": {
-    "@signalk/server-api": "^2.38.0"
-  },
   "devDependencies": {
     "@canboat/canboatjs": "^3.20.0",
+    "@signalk/server-api": "^2.38.0",
     "@types/node": "^26.6.12",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
