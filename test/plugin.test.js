@@ -386,6 +386,52 @@ describe('Plugin callback logic', function () {
     expect(vals['navigation.racing.startTime']).to.be.null
   })
 
+  it('keeps startTime null while the timer stays reset', function () {
+    simulateN2k(289000, 3) // countdown paused at 4:49
+    simulateN2k(300000, 3) // reset
+    simulateN2k(300000, 3) // the device repeats its state at 1 Hz
+    simulateN2k(240000, 3) // countdown length adjusted, still not running
+
+    expect(getValues()['navigation.racing.startTime']).to.be.null
+  })
+
+  it('leaves startTime and finishTime unknown when first seen already finished', function () {
+    simulateN2k(60000, 2) // stopped an unknown time ago
+    simulateN2k(60000, 2)
+
+    const vals = getValues()
+    expect(vals['navigation.racing.startTime']).to.be.null
+    expect(vals['navigation.racing.finishTime']).to.be.null
+    expect(vals['navigation.racing.elapsedTime']).to.equal(60)
+  })
+
+  it('captures finishTime when the race is stopped before a running message is seen', function () {
+    simulateN2k(500, 1) // countdown
+    simulateN2k(400, 2) // started and stopped between two broadcasts
+
+    const vals = getValues()
+    expect(vals['navigation.racing.startTime']).to.be.a('string')
+    expect(vals['navigation.racing.finishTime']).to.be.a('string')
+    const paths = deltas.flatMap(d => d.updates[0].values.map(v => v.path))
+    expect(paths).to.include('notifications.navigation.racing.raceFinish')
+  })
+
+  it('clears active notifications on stop', function () {
+    plugin.stop()
+    for (const [name, status] of [['raceStart', 0], ['raceFinish', 2]]) {
+      plugin.start({})
+      simulateN2k(5000, 1)
+      simulateN2k(0, 0)
+      if (status === 2) simulateN2k(60000, 2)
+      deltas = []
+      plugin.stop()
+
+      const cleared = deltas.flatMap(d => d.updates[0].values)
+        .filter(isClearedNotification).map(v => v.path)
+      expect(cleared).to.deep.equal([`notifications.navigation.racing.${name}`])
+    }
+  })
+
   it('does not treat first countdownPaused message as reset', function () {
     simulateN2k(289000, 3) // first pause — not a reset
 

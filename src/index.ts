@@ -24,6 +24,7 @@ export default function (app: any) {
   let lockedStartTime: string | null = null
   let lockedFinishTime: string | null = null
   let lastCountdownPausedValueMs: number | null = null
+  let countdownReset = false
   let raceStartNotificationActive = false
   let raceFinishNotificationActive = false
   let n2kHandler: ((pgnData: any) => void) | null = null
@@ -57,7 +58,7 @@ export default function (app: any) {
           {
             path: 'navigation.racing.startTime',
             value: {
-              description: 'Race start time. Predicted during countdown, actual after start.'
+              description: 'Race start time. Predicted during countdown, actual after start. Null when unknown or the countdown is reset.'
             }
           },
           {
@@ -134,17 +135,20 @@ export default function (app: any) {
       clearNotification('raceFinish')
 
       // Detect countdown reset: time increases while status stays countdownPaused
+      // The device repeats its state at 1 Hz, so stay reset until the countdown runs again
       const isReset = timerStatus === STATUS_COUNTDOWN_PAUSED &&
         lastCountdownPausedValueMs !== null &&
         timerValueMs > lastCountdownPausedValueMs
       if (isReset) {
         app.debug('Countdown reset detected: %dms → %dms', lastCountdownPausedValueMs, timerValueMs)
+        countdownReset = true
       }
 
       if (timerStatus === STATUS_COUNTDOWN_PAUSED) {
         lastCountdownPausedValueMs = timerValueMs
       } else {
         lastCountdownPausedValueMs = null
+        countdownReset = false
       }
 
       values.push(
@@ -153,12 +157,17 @@ export default function (app: any) {
         { path: 'navigation.racing.status', value: statusName },
         {
           path: 'navigation.racing.startTime',
-          value: isReset ? null : new Date(now + timerValueMs).toISOString()
+          value: countdownReset ? null : new Date(now + timerValueMs).toISOString()
         },
         { path: 'navigation.racing.finishTime', value: null }
       )
     } else {
       // Race mode: timerValue is elapsed time since start
+      lastCountdownPausedValueMs = null
+      countdownReset = false
+
+      const justFinished = timerStatus === STATUS_RACE_PAUSED &&
+        lastStatus !== null && lastStatus !== STATUS_RACE_PAUSED
 
       // Detect countdown→race transition (race start)
       if (lastStatus !== null && isCountdown(lastStatus) && timerStatus === STATUS_RACE_RUNNING) {
@@ -167,13 +176,15 @@ export default function (app: any) {
         emitRaceStartNotification()
       }
 
-      // Fallback if we missed the transition
-      if (!lockedStartTime) {
+      // Fallback if we missed the transition. Not possible for a race that was already
+      // stopped when first seen: how long ago it was stopped is unknown.
+      if (!lockedStartTime && (timerStatus === STATUS_RACE_RUNNING || justFinished)) {
         lockedStartTime = new Date(now - timerValueMs).toISOString()
       }
 
-      // Detect race→raceFinished transition
-      if (lastStatus === STATUS_RACE_RUNNING && timerStatus === STATUS_RACE_PAUSED) {
+      // Detect transition to raceFinished, also straight from countdown if the race was
+      // started and stopped between two broadcasts
+      if (justFinished) {
         lockedFinishTime = new Date(now).toISOString()
         app.debug('Race finished at %s (elapsed %ds)', lockedFinishTime, timeSeconds)
         clearNotification('raceStart')
@@ -267,6 +278,7 @@ export default function (app: any) {
       lockedStartTime = null
       lockedFinishTime = null
       lastCountdownPausedValueMs = null
+      countdownReset = false
 
       app.emitPropertyValue('canboat-custom-pgns', pgnDefinitions)
       app.debug('Registered Garmin Race Timer PGN definition')
@@ -284,12 +296,14 @@ export default function (app: any) {
         app.off('N2KAnalyzerOut', n2kHandler)
         n2kHandler = null
       }
+      // Nothing else would clear these once the plugin is stopped
+      clearNotification('raceStart')
+      clearNotification('raceFinish')
       lastStatus = null
       lockedStartTime = null
       lockedFinishTime = null
       lastCountdownPausedValueMs = null
-      raceStartNotificationActive = false
-      raceFinishNotificationActive = false
+      countdownReset = false
       currentState = {
         timeToStart: null,
         elapsedTime: null,
